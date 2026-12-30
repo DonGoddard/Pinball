@@ -9,7 +9,9 @@
     <canvas id="unity-canvas" width="960" height="600" tabindex="-1" style="width: 960px; height: 600px; background: #231F20"></canvas>
     <script src="Build/Pinball.loader.js"></script>
     <script>
-      if (/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)) {
+      // An iPad calls itself a Mac, but a Mac has no touch screen.
+      const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+      if (isMobile) {
         // Mobile device style: fill the whole browser client area with the game canvas:
         var meta = document.createElement('meta');
         meta.name = 'viewport';
@@ -22,7 +24,20 @@
         canvas.style.position = "fixed";
 
         document.body.style.textAlign = "left";
+        // Two thumbs must not scroll, zoom or select the page.
+        document.body.style.overflow = "hidden";
+        canvas.style.touchAction = "none";
+        canvas.style.userSelect = canvas.style.webkitUserSelect = "none";
+        canvas.style.webkitTouchCallout = "none";
+        canvas.addEventListener("contextmenu", (e) => e.preventDefault());
 
+      }
+
+      // Unity 6000.7 bug: with WebGPU in a browser that has JSPI (WebAssembly.promising), the first touch stops the
+      // game with "trying to suspend without WebAssembly.promising". Without JSPI Unity takes another way that works.
+      if (navigator.maxTouchPoints > 0) {
+        delete WebAssembly.promising;
+        delete WebAssembly.Suspending;
       }
 
       createUnityInstance(document.querySelector("#unity-canvas"), {
@@ -35,6 +50,8 @@
         productName: "Pinball",
         productVersion: "0.1.0",
         // matchWebGLToCanvasSize: false, // Uncomment this to separately control WebGL canvas render size and DOM element size.
+        // Phones have three pixels to a point; two look the same and draw much faster.
+        devicePixelRatio: isMobile ? Math.min(window.devicePixelRatio, 2) : window.devicePixelRatio,
         // devicePixelRatio: 1, // Uncomment this to override low DPI rendering on high DPI displays.
       }).then((unityInstance) => {
       }).catch((message) => {
